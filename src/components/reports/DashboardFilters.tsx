@@ -23,7 +23,6 @@ interface Props {
   calendars: string[];
   statuses: string[];
   busy?: boolean;
-  upsellAvailable?: boolean;
   apiNormalizedSetters?: boolean;
   onChange: (next: Partial<ReportFilters>) => void;
   onPreset: (preset: DatePreset) => void;
@@ -56,7 +55,6 @@ const calendarOptions = [
 
 export function DashboardFilters({
   filters,
-  upsellAvailable,
   setters,
   bookers,
   closers,
@@ -152,9 +150,7 @@ export function DashboardFilters({
             <option value="lig">Lanzamiento Interno Gratuito</option>
             <option value="organico">Captación Orgánica</option>
             <option value="gira">VSL GIRA</option>
-            {(upsellAvailable || pipeline === "upsell") && (
-              <option value="upsell">{UPSELL_LABEL}</option>
-            )}
+            <option value="upsell">{UPSELL_LABEL}</option>
           </select>
         </label>
         <label className="min-w-0">

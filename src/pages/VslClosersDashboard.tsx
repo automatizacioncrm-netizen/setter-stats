@@ -97,15 +97,6 @@ export function VslClosersDashboard() {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
-  const upsellAvailability = useQuery({
-    queryKey: ["vsl-closers", "upsell-availability"],
-    queryFn: ({ signal }) =>
-      getVslClosersReport({ ...EMPTY_FILTERS, pipeline: "upsell" }, INITIAL_DETAIL, signal),
-    enabled: !contextQuery.isPending,
-    retry: false,
-    staleTime: 300_000,
-    refetchOnWindowFocus: false,
-  });
   const context =
     contextQuery.data?.filters?.pipeline === filters.pipeline ? contextQuery.data : undefined;
   const usesBooker =
@@ -421,7 +412,6 @@ export function VslClosersDashboard() {
           </p>
         )}
         <DashboardFilters
-          upsellAvailable={Boolean(upsellAvailability.data?.upsell)}
           apiNormalizedSetters={apiNormalizedSetters}
           filters={filters}
           setters={[
