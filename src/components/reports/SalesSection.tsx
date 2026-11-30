@@ -1,3 +1,4 @@
+import { UPSELL_LABEL } from "@/lib/upsell";
 import { saleDetailValue, formatSaleQuotaDate, formatSaleDetailAmount } from "@/lib/sales-detail";
 import { useMemo, useState } from "react";
 import { ArrowUpDown } from "lucide-react";
@@ -52,7 +53,7 @@ export function SalesSection({
   sales: SalesReport;
   available: boolean;
   hideSummary?: boolean;
-  pipeline: "all" | "vsl" | "oei" | "lig" | "organico" | "gira";
+  pipeline: "all" | "vsl" | "oei" | "lig" | "organico" | "gira" | "upsell";
 }) {
   const [sort, setSort] = useState<{ key: keyof SaleRow; asc: boolean } | null>(null);
   const columns = baseColumns;
@@ -98,7 +99,9 @@ export function SalesSection({
           <SalesFinancialTable sales={sales} pipeline={pipeline} />
           <div className="overflow-hidden rounded-lg border border-border">
             <h3 className="border-b border-border px-4 py-3 text-sm font-semibold">
-              6. Detalle de ventas de todos los embudos
+              {pipeline === "upsell"
+                ? `6. Detalle de ventas de ${UPSELL_LABEL}`
+                : "6. Detalle de ventas de todos los embudos"}
             </h3>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[850px] text-sm">

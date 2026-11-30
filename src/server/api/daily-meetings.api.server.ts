@@ -1,3 +1,4 @@
+import { UPSELL_CALENDAR } from "../../lib/upsell";
 import { z } from "zod";
 import { isValidReportRange } from "../../lib/report-filter-state";
 import { fetchDailyMeetingsReport } from "../adapters/apps-script.adapter.server";
@@ -5,7 +6,7 @@ import { ApiError, apiError } from "../config/env.server";
 
 const date = z.string().refine((value) => isValidReportRange({ dateFrom: value, dateTo: value }));
 const count = z.number().finite().int().nonnegative();
-const pipelineSchema = z.enum(["all", "vsl", "oei", "lig", "organico", "gira"]);
+const pipelineSchema = z.enum(["all", "vsl", "oei", "lig", "organico", "gira", "upsell"]);
 const counts = z.object({
   totalCitas: count,
   confirmados: count,
@@ -108,6 +109,11 @@ export async function dailyMeetingsApi(request: Request) {
           `El detalle de ${day.fechaReunion} contiene ${day.detalles.length} citas para un total oficial de ${day.totalCitas}.`,
         );
       for (const row of day.detalles) {
+        if (
+          range.pipeline === "upsell" &&
+          (row.pipeline !== "upsell" || row.calendario !== UPSELL_CALENDAR)
+        )
+          throw new ApiError("El reporte diario contiene citas de otro embudo o calendario.");
         if (ids.has(row.appointmentId))
           throw new ApiError("El reporte diario contiene Appointment ID duplicados.");
         ids.add(row.appointmentId);

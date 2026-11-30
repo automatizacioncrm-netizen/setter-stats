@@ -26,7 +26,7 @@ export function ReportsPage() {
         <div className="mt-6 space-y-3">
           <ReportCard
             title="Embudo VSL (Closer | Setter | Ventas)"
-            description="3 embudos · Seguimiento de agenda y desempeño por Setter"
+            description="VSL, OEI, Lanzamiento Interno Gratuito, Captación Orgánica, GIRA y Upsell Clientes EM - CM (según disponibilidad)"
             available
             to="/reports/vsl-closers"
           />

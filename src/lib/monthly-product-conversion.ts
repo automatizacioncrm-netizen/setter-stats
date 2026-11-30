@@ -1,3 +1,4 @@
+import { UPSELL_PRODUCT } from "./upsell";
 import type { ConversionMensualProducto, Pipeline } from "../types/reports";
 
 /** Preserve absence separately from an explicitly empty API collection. */
@@ -105,12 +106,19 @@ export function buildMonthlyConversionMatrix(
     timeZone: "America/Lima",
   }).formatToParts(now);
   const lastMonth = `${currentMonth.find((part) => part.type === "year")!.value}-${currentMonth.find((part) => part.type === "month")!.value}`;
+  const products = pipeline === "upsell" ? [UPSELL_PRODUCT] : COMPARISON_PRODUCTS;
+  const closers =
+    pipeline === "upsell"
+      ? [...new Set(rows.filter((row) => row.embudo === "upsell").map((row) => row.closer))].map(
+          (name) => ({ name, label: name }),
+        )
+      : COMPARISON_CLOSERS;
   const buckets = new Map<string, { mes: string; sources: Map<string, ConversionTotals> }>();
   for (const row of rows) {
     if (row.mes < "2026-07" || row.mes > lastMonth) continue;
     if (pipeline !== "all" && row.embudo !== pipeline) continue;
-    const closer = COMPARISON_CLOSERS.find((item) => identity(item.name) === identity(row.closer));
-    const producto = COMPARISON_PRODUCTS.find((item) => identity(item) === identity(row.producto));
+    const closer = closers.find((item) => identity(item.name) === identity(row.closer));
+    const producto = products.find((item) => identity(item) === identity(row.producto));
     if (!closer || !producto) continue;
     const key = JSON.stringify([row.mes, closer.name, producto]);
     const bucket = buckets.get(key) ?? {
@@ -147,9 +155,9 @@ export function buildMonthlyConversionMatrix(
     .sort((a, b) => a.localeCompare(b))
     .map((mes) => ({
       mes,
-      closers: COMPARISON_CLOSERS.map((closer) => ({
+      closers: closers.map((closer) => ({
         ...closer,
-        products: COMPARISON_PRODUCTS.map((producto) => ({
+        products: products.map((producto) => ({
           producto,
           ...(totals.get(JSON.stringify([mes, closer.name, producto])) ?? {
             citasAsistidas: 0,

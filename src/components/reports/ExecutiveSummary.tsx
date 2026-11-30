@@ -102,6 +102,21 @@ export function ExecutiveSummary({
       hint: `${percentage.toFixed(2)}% de los leads LIG`,
     });
   }
+  if (report.upsell) {
+    const bookingCard = cards.find((card) => card.label === "Leads seteados");
+    if (bookingCard) bookingCard.label = "Agendamientos";
+    cards.push(
+      { label: "Leads seteados", value: report.upsell.seteo.seteados },
+      { label: "Leads pendientes de seteo", value: report.upsell.seteo.faltanSetear },
+      {
+        label: "Conversión del embudo",
+        value:
+          report.upsell.conversion.conversionPct == null
+            ? "—"
+            : `${report.upsell.conversion.conversionPct}%`,
+      },
+    );
+  }
   const orderedCards = isVsl
     ? cards
         .sort((a, b) => vslOrder.indexOf(a.label) - vslOrder.indexOf(b.label))

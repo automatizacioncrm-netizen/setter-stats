@@ -1,3 +1,4 @@
+import { UPSELL_CALENDAR } from "../../lib/upsell";
 import { z } from "zod";
 import { fetchVslReport, fetchAppointmentDetail } from "../adapters/apps-script.adapter.server";
 import { mapVslReportResponse } from "../mappers/vsl-response.mapper";
@@ -13,7 +14,7 @@ const date = z
         new Date(v).toISOString().slice(0, 10) === v),
   );
 const schema = z.object({
-  pipeline: z.enum(["all", "vsl", "oei", "lig", "organico", "gira"]).default("all"),
+  pipeline: z.enum(["all", "vsl", "oei", "lig", "organico", "gira", "upsell"]).default("all"),
   leadType: z.enum(["all", "paid", "organic"]).default("all"),
   calendar: z.string().max(300).default(""),
   dateFrom: date.default(""),
@@ -50,6 +51,10 @@ const schema = z.object({
     .default("nombreContacto"),
   direction: z.enum(["asc", "desc"]).default("asc"),
 });
+function validateUpsellCalendar(query: Pick<z.infer<typeof schema>, "pipeline" | "calendar">) {
+  if (query.pipeline === "upsell" && query.calendar && query.calendar !== UPSELL_CALENDAR)
+    throw new ApiError("El calendario solicitado no pertenece a Upsell.", 400);
+}
 const appointmentDetailSchema = schema
   .omit({ includeDetail: true, sort: true, direction: true })
   .extend({
@@ -84,12 +89,23 @@ export async function reportApi(request: Request) {
       const parsed = appointmentDetailSchema.safeParse(Object.fromEntries(params));
       if (!parsed.success) throw new ApiError("Los filtros o la paginación no son válidos.", 400);
       const q = parsed.data;
+      validateUpsellCalendar(q);
       if (q.dateFrom && q.dateTo && q.dateFrom > q.dateTo)
         throw new ApiError("La fecha Desde debe ser anterior o igual a Hasta.", 400);
       const envelope = (await fetchAppointmentDetail(q)) as { data?: unknown };
       const result = detailResponseSchema.safeParse(envelope.data ?? envelope);
       if (!result.success)
         throw new ApiError("El detalle de agendamientos tiene un formato inválido.");
+      const applied = result.data.filters?.["applied"];
+      if (
+        q.pipeline === "upsell" &&
+        (!applied ||
+          typeof applied !== "object" ||
+          !("pipeline" in applied) ||
+          applied.pipeline !== "upsell" ||
+          result.data.rows.some((row) => row["calendario"] !== UPSELL_CALENDAR))
+      )
+        throw new ApiError("Apps Script no devolvió un detalle de citas válido para Upsell.");
       if (process.env["NODE_ENV"] !== "production") {
         console.debug("[appointment_detail]", {
           filters: q,
@@ -102,6 +118,7 @@ export async function reportApi(request: Request) {
     const parsed = schema.safeParse(Object.fromEntries(params));
     if (!parsed.success) throw new ApiError("Los filtros o la paginación no son válidos.", 400);
     const q = parsed.data;
+    validateUpsellCalendar(q);
     if (q.pipeline !== "vsl") q.leadType = "all";
     if (q.dateFrom && q.dateTo && q.dateFrom > q.dateTo)
       throw new ApiError("La fecha Desde debe ser anterior o igual a Hasta.", 400);

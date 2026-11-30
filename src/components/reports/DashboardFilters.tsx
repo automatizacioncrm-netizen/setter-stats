@@ -1,7 +1,8 @@
 import { RotateCcw, X } from "lucide-react";
-import { type DatePreset, type ReportFilters } from "@/types/reports";
+import { type DatePreset, type Pipeline, type ReportFilters } from "@/types/reports";
 import { getCanonicalSetterName, getSetterOptions } from "@/lib/setter-performance";
 import { isValidReportRange, REPORT_CLOSERS } from "@/lib/report-filter-state";
+import { UPSELL_LABEL } from "@/lib/upsell";
 import { SearchableFilter } from "./SearchableFilter";
 
 const PRESETS: { value: DatePreset; label: string }[] = [
@@ -22,6 +23,7 @@ interface Props {
   calendars: string[];
   statuses: string[];
   busy?: boolean;
+  upsellAvailable?: boolean;
   apiNormalizedSetters?: boolean;
   onChange: (next: Partial<ReportFilters>) => void;
   onPreset: (preset: DatePreset) => void;
@@ -54,8 +56,10 @@ const calendarOptions = [
 
 export function DashboardFilters({
   filters,
+  upsellAvailable,
   setters,
   bookers,
+  closers,
   origins,
   calendars,
   statuses,
@@ -78,7 +82,10 @@ export function DashboardFilters({
     usesBooker ? bookers : pipeline === "all" ? [...setters, ...bookers] : setters,
     apiNormalizedSetters,
   );
-  const closerOptions = REPORT_CLOSERS.map((value) => ({ value, label: value }));
+  const closerOptions = (pipeline === "upsell" ? closers : REPORT_CLOSERS).map((value) => ({
+    value,
+    label: value,
+  }));
   const changePerson = (value: string) =>
     onChange(usesBooker ? { booker: value, setter: "" } : { setter: value, booker: "" });
   const advancedCount =
@@ -98,7 +105,10 @@ export function DashboardFilters({
         : (PRESETS.find((preset) => preset.value === filters.preset)?.label ?? "Periodo");
   const chips: { label: string; remove: () => void }[] = [];
   if (pipeline !== "all")
-    chips.push({ label: pipeline.toUpperCase(), remove: () => onChange({ pipeline: "all" }) });
+    chips.push({
+      label: pipeline === "upsell" ? UPSELL_LABEL : pipeline.toUpperCase(),
+      remove: () => onChange({ pipeline: "all" }),
+    });
   if (filters.preset !== "todos" || filters.dateFrom || filters.dateTo)
     chips.push({ label: rangeLabel, remove: () => onPreset("todos") });
   if (person)
@@ -132,7 +142,7 @@ export function DashboardFilters({
             value={pipeline}
             onChange={(event) =>
               onChange({
-                pipeline: event.target.value as "all" | "vsl" | "oei" | "lig" | "organico" | "gira",
+                pipeline: event.target.value as Pipeline,
               })
             }
           >
@@ -142,6 +152,9 @@ export function DashboardFilters({
             <option value="lig">Lanzamiento Interno Gratuito</option>
             <option value="organico">Captación Orgánica</option>
             <option value="gira">VSL GIRA</option>
+            {(upsellAvailable || pipeline === "upsell") && (
+              <option value="upsell">{UPSELL_LABEL}</option>
+            )}
           </select>
         </label>
         <label className="min-w-0">

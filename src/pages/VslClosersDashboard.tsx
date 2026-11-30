@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 
 import { DashboardFilters } from "@/components/reports/DashboardFilters";
+import { ExecutiveTable } from "@/components/reports/ExecutiveTable";
 import { ExecutiveSummary } from "@/components/reports/ExecutiveSummary";
 import { calendarPresentation } from "@/lib/calendar-presentation";
 import { hasSelectedSetter } from "@/lib/executive-presentation";
@@ -19,6 +20,7 @@ import { LeadDetailTable } from "@/components/reports/LeadDetailTable";
 import { DailyMeetingsReport } from "@/components/reports/DailyMeetingsReport";
 import { SalesSection } from "@/components/reports/SalesSection";
 import { ExecutivePerformance } from "@/components/reports/ExecutivePerformance";
+import { UPSELL_LABEL } from "@/lib/upsell";
 import { getPipelineCardMetrics } from "@/lib/pipeline-summary";
 import { getCanonicalSetterName, getSetterOptions } from "@/lib/setter-performance";
 import {
@@ -95,6 +97,15 @@ export function VslClosersDashboard() {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+  const upsellAvailability = useQuery({
+    queryKey: ["vsl-closers", "upsell-availability"],
+    queryFn: ({ signal }) =>
+      getVslClosersReport({ ...EMPTY_FILTERS, pipeline: "upsell" }, INITIAL_DETAIL, signal),
+    enabled: !contextQuery.isPending,
+    retry: false,
+    staleTime: 300_000,
+    refetchOnWindowFocus: false,
+  });
   const context =
     contextQuery.data?.filters?.pipeline === filters.pipeline ? contextQuery.data : undefined;
   const usesBooker =
@@ -137,7 +148,10 @@ export function VslClosersDashboard() {
     enabled:
       validRange &&
       (filters.pipeline === "vsl" || !person || Boolean(sourceNames?.length)) &&
-      (!filters.closer || isReportCloser(filters.closer)) &&
+      (!filters.closer ||
+        (filters.pipeline === "upsell"
+          ? Boolean(context?.availableClosers?.includes(filters.closer))
+          : isReportCloser(filters.closer))) &&
       (!filters.calendar || Boolean(context?.availableCalendars?.includes(filters.calendar))) &&
       (!filters.estadoAgenda ||
         Boolean(context?.availableStatuses?.includes(filters.estadoAgenda))),
@@ -163,7 +177,12 @@ export function VslClosersDashboard() {
       )
         ? { setter: "", booker: "" }
         : {}),
-      ...(previous.closer && !isReportCloser(previous.closer) ? { closer: "" } : {}),
+      ...(previous.closer &&
+      !(filters.pipeline === "upsell"
+        ? context.availableClosers?.includes(previous.closer)
+        : isReportCloser(previous.closer))
+        ? { closer: "" }
+        : {}),
       ...(previous.calendar && !context.availableCalendars?.includes(previous.calendar)
         ? { calendar: "" }
         : {}),
@@ -244,6 +263,10 @@ export function VslClosersDashboard() {
   latestQuery.current = query;
   const handleSync = useCallback(async () => {
     if (syncInFlight.current) return;
+    if (filters.pipeline === "upsell") {
+      await latestQuery.current.refetch();
+      return;
+    }
     syncInFlight.current = true;
     const controller = new AbortController();
     syncController.current = controller;
@@ -311,8 +334,9 @@ export function VslClosersDashboard() {
       getPipelineCardMetrics(
         data?.pipelineSummary,
         data?.filters?.pipeline ?? filters.pipeline ?? "all",
+        data?.upsellInConsolidated,
       ),
-    [data?.pipelineSummary, data?.filters?.pipeline, filters.pipeline],
+    [data?.pipelineSummary, data?.filters?.pipeline, data?.upsellInConsolidated, filters.pipeline],
   );
   const attendanceRate = data?.kpis.tasaAsistencia ?? 0;
   const peopleMode =
@@ -397,6 +421,7 @@ export function VslClosersDashboard() {
           </p>
         )}
         <DashboardFilters
+          upsellAvailable={Boolean(upsellAvailability.data?.upsell)}
           apiNormalizedSetters={apiNormalizedSetters}
           filters={filters}
           setters={[
@@ -495,6 +520,7 @@ export function VslClosersDashboard() {
                       lig: "Lanzamiento Interno Gratuito",
                       organico: "Captación Orgánica",
                       gira: "VSL GIRA",
+                      upsell: UPSELL_LABEL,
                     }[filters.pipeline]
                   }`}
             </h2>
@@ -567,6 +593,20 @@ export function VslClosersDashboard() {
                 selection={appointmentSelection}
                 onClose={() => setAppointmentSelection(null)}
               />
+            )}
+            {data.upsell && (
+              <section className="space-y-3 rounded-xl border border-border bg-surface p-5 shadow-card">
+                <h3 className="text-lg font-semibold">Etapas comerciales</h3>
+                <ExecutiveTable
+                  rows={data.upsell.stages.porEtapa}
+                  rowKey={(row) => row.fase}
+                  empty="No hay etapas para estos filtros."
+                  columns={[
+                    { key: "fase", label: "Fase", value: (row) => row.fase },
+                    { key: "total", label: "Oportunidades", value: (row) => row.total },
+                  ]}
+                />
+              </section>
             )}
             <SalesSection
               hideSummary

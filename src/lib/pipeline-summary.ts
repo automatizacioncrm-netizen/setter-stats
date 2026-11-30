@@ -19,13 +19,18 @@ function percentage(part: number | null, whole: number | null): number | null {
   return whole === 0 ? 0 : Math.round((part / whole) * 100);
 }
 
-export function getPipelineCardMetrics(summary: Summary, pipeline: Pipeline) {
+export function getPipelineCardMetrics(
+  summary: Summary,
+  pipeline: Pipeline,
+  upsellInConsolidated = false,
+) {
   const pipelines =
     pipeline === "all"
       ? ([
           "vsl",
           "oei",
           ...["lig", "organico", "gira"].filter((key) => summary?.[key] != null),
+          ...(upsellInConsolidated ? ["upsell"] : []),
         ] as const)
       : [pipeline];
   const sections = pipelines.map((key) => record(summary?.[key]));

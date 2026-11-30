@@ -1,3 +1,4 @@
+import { UPSELL_PRODUCT } from "@/lib/upsell";
 import { Fragment } from "react";
 import type { Pipeline } from "@/types/reports";
 import {
@@ -15,6 +16,7 @@ export function MonthlyProductConversionTable({
   rows: unknown;
   pipeline: Pipeline;
 }) {
+  const products = pipeline === "upsell" ? [UPSELL_PRODUCT] : COMPARISON_PRODUCTS;
   const rows = readMonthlyConversion(input);
   const months = buildMonthlyConversionMatrix(rows ?? [], pipeline);
   return (
@@ -44,7 +46,7 @@ export function MonthlyProductConversionTable({
                 >
                   CLOSER
                 </th>
-                {COMPARISON_PRODUCTS.map((producto) => (
+                {products.map((producto) => (
                   <th
                     key={producto}
                     colSpan={3}
@@ -56,7 +58,7 @@ export function MonthlyProductConversionTable({
                 ))}
               </tr>
               <tr className="border-t border-border">
-                {COMPARISON_PRODUCTS.map((producto) => (
+                {products.map((producto) => (
                   <Fragment key={producto}>
                     <th scope="col" className="px-4 py-3 text-right font-medium">
                       Asistencias
@@ -80,7 +82,7 @@ export function MonthlyProductConversionTable({
                   <tr key={closer.name} className="border-t border-border hover:bg-accent/50">
                     {index === 0 && (
                       <th
-                        rowSpan={3}
+                        rowSpan={month.closers.length}
                         scope="rowgroup"
                         className="bg-muted/30 px-4 py-3 text-left align-middle font-semibold"
                       >
@@ -112,7 +114,10 @@ export function MonthlyProductConversionTable({
             {months.length === 0 && (
               <tbody>
                 <tr>
-                  <td colSpan={8} className="p-6 text-center text-muted-foreground">
+                  <td
+                    colSpan={2 + products.length * 3}
+                    className="p-6 text-center text-muted-foreground"
+                  >
                     No hay datos para los filtros seleccionados
                   </td>
                 </tr>

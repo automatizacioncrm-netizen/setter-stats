@@ -1,12 +1,13 @@
 import { ApiError, getServerEnv } from "../config/env.server";
 import type { ReconciliationPipeline } from "../../types/reconciliation.types";
 export const REPORT_TIMEOUT_MS = 15_000;
+const EXTENDED_REPORT_TIMEOUT_MS = 30_000;
 export const DAILY_MEETINGS_TIMEOUT_MS = 30_000;
 export const RECONCILE_TIMEOUT_MS = 60_000;
 export type ReconciliationAction =
   "reconcile_all" | "reconcile_opportunities" | "reconcile_appointments";
 export interface ReportRequest {
-  pipeline: "all" | "vsl" | "oei" | "lig" | "organico" | "gira";
+  pipeline: "all" | "vsl" | "oei" | "lig" | "organico" | "gira" | "upsell";
   leadType: "all" | "paid" | "organic";
   calendar: string;
   dateFrom: string;
@@ -106,7 +107,9 @@ async function requestScript(
       ? RECONCILE_TIMEOUT_MS
       : action === "daily_meetings_report"
         ? DAILY_MEETINGS_TIMEOUT_MS
-        : REPORT_TIMEOUT_MS,
+        : filters?.pipeline === "upsell" || (action === "vsl_report" && filters?.pipeline === "all")
+          ? EXTENDED_REPORT_TIMEOUT_MS
+          : REPORT_TIMEOUT_MS,
   );
   const debugReport =
     action === "vsl_report" &&

@@ -128,3 +128,67 @@ test("all aggregates every supplied pipeline and supports older summaries", () =
   assert.equal(getPipelineCardMetrics(all, "all").totalLeads, 50);
   assert.equal(getPipelineCardMetrics({ vsl: section, oei: section }, "all").totalLeads, 20);
 });
+
+test("Upsell rejects an upstream fallback to all and requires explicit consolidated support", async (t) => {
+  const { APPS_SCRIPT_URL, APPS_SCRIPT_SECRET } = process.env;
+  t.after(() => {
+    for (const [key, value] of Object.entries({ APPS_SCRIPT_URL, APPS_SCRIPT_SECRET })) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  process.env.APPS_SCRIPT_URL = "https://script.google.com/macros/s/test/exec";
+  process.env.APPS_SCRIPT_SECRET = "test-secret";
+  const calendar = "Sesión Upsell CM - Clientes EM";
+  const states = { confirmado: 0, asistio: 1, cancelado: 0, noShow: 0 };
+  const data = {
+    filters: { applied: { pipeline: "all" } },
+    kpis: { ...states, totalLeads: 2, total: 1, tasaAsistencia: 100 },
+    pipelineSummary: {
+      upsell: {
+        totalLeads: 2,
+        conCitaCalendar: 1,
+        sinCitaCalendar: 1,
+        estados: states,
+        calendars: [{ calendar, count: 1 }],
+      },
+    },
+    etapasPorEmbudo: { porEmbudo: { upsell: { totalLeads: 2, porEtapa: [] } } },
+    businessMetrics: {
+      seteoPorEmbudo: { upsell: { seteados: 1, faltanSetear: 1 } },
+      conversionPorEmbudo: [{ pipeline: "upsell", leads: 2, ventas: 0, conversionPct: 0 }],
+    },
+    sales: {
+      total: 0,
+      byStage: [],
+      rows: [],
+      productSummary: [],
+      conversionPorProductoMensual: [],
+    },
+  };
+  t.mock.method(global, "fetch", async (url) => {
+    assert.equal(url.searchParams.get("action"), "vsl_report");
+    assert.equal(url.searchParams.get("dateFrom"), "2026-10-01");
+    return Response.json({ ok: true, data });
+  });
+  const request = (pipeline) =>
+    reportApi(
+      new Request(
+        `https://local.test/api/reports/vsl-closers?pipeline=${pipeline}&dateFrom=2026-10-01`,
+      ),
+    );
+
+  assert.equal((await request("upsell")).status, 502);
+  assert.equal((await (await request("all")).json()).upsellInConsolidated, true);
+  data.filters.applied.pipeline = "upsell";
+  const response = await request("upsell");
+  assert.equal(response.status, 200);
+  const report = await response.json();
+  assert.deepEqual(report.availableCalendars, [calendar]);
+  assert.equal(report.kpis.asistio, 1);
+  assert.equal(report.upsell.seteo.seteados, 1);
+  delete data.businessMetrics.seteoPorEmbudo.upsell;
+  assert.equal((await request("upsell")).status, 502);
+  data.filters.applied.pipeline = "all";
+  assert.equal((await (await request("all")).json()).upsellInConsolidated, undefined);
+});

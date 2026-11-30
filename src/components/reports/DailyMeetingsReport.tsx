@@ -1,3 +1,4 @@
+import { UPSELL_LABEL } from "@/lib/upsell";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getDailyMeetingsReport } from "@/services/daily-meetings";
@@ -131,6 +132,7 @@ const pipelineLabels = {
   lig: "Lanzamiento Interno Gratuito",
   organico: "Captación Orgánica",
   gira: "VSL GIRA",
+  upsell: UPSELL_LABEL,
 };
 export function DailyMeetingsReport({
   pipeline,

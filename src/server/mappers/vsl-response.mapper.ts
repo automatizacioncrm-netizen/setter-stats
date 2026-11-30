@@ -1,3 +1,9 @@
+import {
+  readUpsellMetrics,
+  UPSELL_CALENDAR,
+  UPSELL_PRODUCT,
+  UPSELL_SALE_STAGE,
+} from "../../lib/upsell";
 import { readMonthlyConversion } from "../../lib/monthly-product-conversion";
 import { mapLeadsWithoutAppointment } from "./leads-without-appointment.mapper";
 import { z } from "zod";
@@ -146,7 +152,7 @@ function salesReport(value: unknown): SalesReport {
 export function mapVslReportResponse(
   raw: unknown,
   query: {
-    pipeline?: "all" | "vsl" | "oei" | "lig" | "organico" | "gira";
+    pipeline?: "all" | "vsl" | "oei" | "lig" | "organico" | "gira" | "upsell";
     leadType?: "all" | "paid" | "organic";
     calendar?: string;
     dateFrom: string;
@@ -166,6 +172,13 @@ export function mapVslReportResponse(
   if (!parsed.success)
     throw new ApiError("Apps Script devolvió una respuesta de reporte inválida.");
   const d = parsed.data.data;
+  const applied = object(object(d["filters"])["applied"]);
+  const upsell =
+    query.pipeline === "upsell" || query.pipeline === "all" ? readUpsellMetrics(d) : undefined;
+  if (query.pipeline === "upsell" && (applied["pipeline"] !== "upsell" || !upsell))
+    throw new ApiError(
+      "La versión publicada de Apps Script no entregó un reporte válido para Upsell.",
+    );
   const vslSeteo = z
     .object({
       aplicaSoloA: z.string().optional(),
@@ -190,6 +203,15 @@ export function mapVslReportResponse(
     (typeof value === "number" || (typeof value === "string" && value.trim() !== "")) &&
     Number.isFinite(Number(value)) &&
     Number(value) >= 0;
+  if (
+    query.pipeline === "upsell" &&
+    (!hasCount(legacyKpis["totalLeads"] ?? rawKpis["totalLeads"]) ||
+      !hasCount(rawKpis["total"] ?? legacyKpis["totalAppointments"]) ||
+      !["confirmado", "asistio", "cancelado", "noShow", "tasaAsistencia"].every((key) =>
+        hasCount(rawKpis[key]),
+      ))
+  )
+    throw new ApiError("Apps Script no entregó indicadores completos para Upsell.");
   const executiveUnavailable: NonNullable<VslClosersReport["executiveUnavailable"]> = [];
   if (!hasCount(legacyKpis["totalLeads"] ?? rawKpis["totalLeads"]))
     executiveUnavailable.push("leads");
@@ -312,6 +334,33 @@ export function mapVslReportResponse(
   const bookers = [...bookerTotals].map(([name, total]) => ({ name, total }));
   const appointmentClosers = namedCounts(appointmentPeople["closers"], "closer");
   const sales = salesReport(d["sales"]);
+  if (query.pipeline === "upsell") {
+    const rows = sales.detailRows ?? sales.rows;
+    const ids = rows.flatMap((row) => (row.opportunityId ? [row.opportunityId] : []));
+    if (
+      new Set(ids).size !== ids.length ||
+      rows.some(
+        (row) =>
+          row.pipeline !== "upsell" ||
+          row.calendarioCita !== UPSELL_CALENDAR ||
+          row.fase !== UPSELL_SALE_STAGE ||
+          ![UPSELL_PRODUCT, "Equipo Millonario"].includes(row.productoEvento),
+      ) ||
+      sorted.some(
+        (row) =>
+          row.pipeline !== "upsell" ||
+          (row.calendarioCita && row.calendarioCita !== UPSELL_CALENDAR),
+      )
+    )
+      throw new ApiError(
+        "Apps Script devolvió registros fuera de las reglas comerciales de Upsell.",
+      );
+  }
+  if (query.pipeline === "all" && !upsell && sales.conversionPorProductoMensual) {
+    sales.conversionPorProductoMensual = sales.conversionPorProductoMensual.filter(
+      (row) => row.embudo !== "upsell",
+    );
+  }
   // VSL setter performance deliberately excludes Confirmado. Reconcile it against the
   // API's setter-performance denominator, not the physical Calendar appointment total.
   const performance = mapPerformance(
@@ -345,6 +394,10 @@ export function mapVslReportResponse(
   }
   return {
     report: str(d["report"]),
+    ...(query.pipeline === "upsell" && upsell ? { upsell } : {}),
+    ...(query.pipeline === "all" && applied["pipeline"] === "all" && upsell
+      ? { upsellInConsolidated: true }
+      : {}),
     ...(query.pipeline === "vsl"
       ? mapLandingVslCohort(
           d["cohorteDiariaVsl"],
@@ -442,7 +495,8 @@ export function mapVslReportResponse(
         ? appointmentClosers.map((item) => item.name)
         : strings(available["closers"]),
     availableOrigins: strings(available["vslOrigins"]),
-    availableCalendars: strings(available["calendars"]),
+    availableCalendars:
+      query.pipeline === "upsell" ? [UPSELL_CALENDAR] : strings(available["calendars"]),
     availableStatuses: strings(available["statuses"]).map(status),
     pipelineSummary: object(d["pipelineSummary"]),
     appointmentPeople: { oeiBookers, ligBookers, bookers, closers: appointmentClosers },

@@ -14,7 +14,7 @@ export type EstadoAgenda = (typeof ESTADOS_AGENDA)[number];
 export type DatePreset = "hoy" | "ayer" | "7dias" | "mes" | "mesPasado" | "custom" | "todos";
 
 export type LeadType = "all" | "paid" | "organic";
-export type Pipeline = "all" | "vsl" | "oei" | "lig" | "organico" | "gira";
+export type Pipeline = "all" | "vsl" | "oei" | "lig" | "organico" | "gira" | "upsell";
 
 export interface ReportFilters {
   pipeline?: Pipeline;
@@ -294,6 +294,8 @@ export interface VslClosersReport {
   };
   sales: SalesReport;
   salesAvailable: boolean;
+  upsell?: import("../lib/upsell").UpsellMetrics;
+  upsellInConsolidated?: boolean;
   leadType: LeadType;
   report: string;
   updatedAt: string;
